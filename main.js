@@ -1,7 +1,7 @@
 import * as T from './three.js';
 import { wave, sAt, hAt, prof, point, uOf, qTop, surfaceAt, sm, mix } from './wave.js';
 import { build, setDay, U } from './world.js';
-import { makeRider } from './rider.js';
+import { makeRider, trouble } from './rider.js';
 import { makeLife } from './life.js';
 import { look, lookName, makePick } from './pick.js';
 import * as au from './audio.js';
@@ -26,7 +26,7 @@ const NF = 110, NB = 14, floats = inst(floatG, NF), buoys = inst(buoyG, NB); let
 // 板子劃過的白痕：水往浪頂流，所以痕跡會跟著爬上去
 const TR = 70, trail = [], trG = new T.BufferGeometry(); trG.setAttribute('position', new T.BufferAttribute(new Float32Array(TR * 6), 3)); trG.setAttribute('al', new T.BufferAttribute(new Float32Array(TR * 4), 2));
 { const i = []; for (let k = 1; k < TR; k++) { const a = k * 2; i.push(a - 2, a - 1, a, a - 1, a + 1, a); } trG.setIndex(i); }
-const trM = new T.Mesh(trG, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, vertexShader: 'attribute vec2 al;varying vec2 vA;varying vec3 vP;void main(){vA=al;vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'uniform sampler2D uNoise;uniform vec3 uSun;varying vec2 vA;varying vec3 vP;void main(){float n=texture2D(uNoise,vP.xy*.3+vP.z*.2).g*.6+texture2D(uNoise,vP.xy*.9).b*.5;float e=1.-abs(vA.y*2.-1.);float a=smoothstep(.75-vA.x*.75,1.-vA.x*.4,n*.6+e*.6)*min(1.,vA.x*1.6);gl_FragColor=vec4(mix(vec3(1.),uSun,.25),a*.9);}' })); trM.frustumCulled = false; scene.add(trM);
+const trM = new T.Mesh(trG, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, vertexShader: 'attribute vec2 al;varying vec2 vA;varying vec3 vP;void main(){vA=al;vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'uniform highp sampler2D uNoise;uniform vec3 uSun;varying vec2 vA;varying vec3 vP;void main(){float n=texture2D(uNoise,vP.xy*.3+vP.z*.2).g*.6+texture2D(uNoise,vP.xy*.9).b*.5;float e=1.-abs(vA.y*2.-1.);float a=smoothstep(.75-vA.x*.75,1.-vA.x*.4,n*.6+e*.6)*min(1.,vA.x*1.6);gl_FragColor=vec4(mix(vec3(1.),uSun,.25),a*.9);}' })); trM.frustumCulled = false; scene.add(trM);
 
 /* ---------- 遊戲狀態 ---------- */
 let mode = 'title', setup = null, r, tt = 0, camP = V(), camL = V(), shake = 0, slow = 1, best = 0, hintQ, flash = 0, endT = 0, fov = 62;
@@ -174,12 +174,12 @@ function hud(dt) {
 const show = m => { document.body.dataset.mode = m; };
 function play(b) {
   au.start(); if (!b && body.on) endBody(); reset(); mode = 'play'; show('play'); rider.g.visible = true; $('#dunk').classList.remove('on'); $('#pop').className = ''; camera.lx = r.x; stepRider(1e-3); camP.set(r.x - 9, 6.5, 9); camL.set(r.x + 6, 2, 1); hint(''); document.activeElement?.blur?.();
-  hintQ = b ? [[.4, '身體往左倒，衝上浪頂', 4], [5, '往右倒，衝下浪底，速度會變快', 4], [10, '蹲低再站起來，可以加速', 4], [15.5, '一路往左衝出浪頂，就會飛起來', 4.5], [21, '兩手舉高可以收速，飛在空中就是抓板', 4.5]]
+  checkT = 1.2; hintQ = b ? [[.4, '身體往左倒，衝上浪頂', 4], [5, '往右倒，衝下浪底，速度會變快', 4], [10, '蹲低再站起來，可以加速', 4], [15.5, '一路往左衝出浪頂，就會飛起來', 4.5], [21, '兩手舉高可以收速，飛在空中就是抓板', 4.5]]
     : touch ? [[.4, '手指按住往左滑，衝上浪頂', 4], [5, '往右滑，衝下浪底，速度會變快', 4], [10, '按住「壓低」再放開，可以加速', 4], [15.5, '一路往左衝出浪頂，就會飛起來', 4.5], [21, '飛在空中左右滑是轉圈，「收速」是抓板', 4.5]]
       : [[.4, '按 ← 衝上浪頂', 4], [5, '按 → 衝下浪底，速度會變快', 4], [10, '按住空白鍵再放開，可以加速', 4], [15.5, '一路按 ← 衝出浪頂，就會飛起來', 4.5], [21, '飛在空中按 ← → 轉圈，按 ↓ 抓板', 4.5]];
 }
 function dress() { rider.setLook(look.p, look.f); $('#now').textContent = lookName(); }
-function openPick() { au.start(); endBody(); mode = 'pick'; show('pick'); hint(''); $('#pop').className = ''; picker.open(); }
+function openPick() { checkT = -1; au.start(); endBody(); mode = 'pick'; show('pick'); hint(''); $('#pop').className = ''; picker.open(); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; show('pause'); au.suspend(true); $('#resume').focus(); }
 function resume() { mode = 'play'; show('play'); au.suspend(false); document.activeElement?.blur?.(); }
 function home() { au.suspend(false); endBody(); reset(); r.bot = 1; r.x = 80; wave.xb = 70; mode = 'title'; show('title'); camera.lx = r.x; $('#dunk').classList.remove('on'); hint(''); $('#pop').className = ''; bestLine(); sim(1 / 60, true); }
@@ -217,13 +217,20 @@ $('#goPick').addEventListener('click', openPick); $('.repick').addEventListener(
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') pause(); else au.suspend(true); } else if (mode !== 'pause') au.suspend(false); });
 
 if (touch) { document.body.classList.add('touch'); $('#go small').textContent = '手指左右滑，或點畫面任何地方開始'; }
-dress(); home(); let last = 0, slowN = 0, okN = 0; const test = location.hash === '#test';
+/* 有些電腦可能畫不出人物：自己檢查，先換簡單材質，還是不行就把原因寫在畫面上 */
+let lostN = 0, checkT = -1; view.addEventListener('webglcontextlost', () => { lostN++; trouble.push('顯示卡中斷'); }); view.addEventListener('webglcontextrestored', () => { checkT = 1; }); addEventListener('error', e => { if (trouble.length < 9) trouble.push(String(e.message).slice(0, 80)); });
+function checkRider() {
+  checkT = -1; let a = [0, 0]; try { a = rider.check(ren); if (a[0] > 40 && a[1] < a[0] * .5) { rider.simple(); trouble.push('改用簡單材質 ' + a); a = rider.check(ren); } } catch (e) { trouble.push('檢查 ' + e.message); }
+  const bad = a[0] <= 40 || a[1] < a[0] * .5; if (bad) { const x = ren.getContext(), d = x.getExtension('WEBGL_debug_renderer_info'); $('#sick').textContent = `這台裝置畫不出人物，請截圖這段給做遊戲的人：${a}｜${[...new Set(trouble)].slice(0, 4).join('、') || '沒有錯誤訊息'}｜${d ? x.getParameter(d.UNMASKED_RENDERER_WEBGL) : ''}｜${navigator.userAgent.replace(/^.*?\)\s*/, '')}`; } $('#sick').hidden = !bad; return a;
+}
+dress(); home(); checkRider(); let last = 0, slowN = 0, okN = 0; const test = location.hash === '#test';
 const fresh = () => ren.render(scene, cam);
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (document.hidden) return; const dt = Math.min(.05, raw);
   if (raw < .2) { if (raw > .024) slowN++; else okN++; if (slowN + okN > 90) { if (slowN > 45 && pr > .7) { pr = Math.max(.7, pr * .82); size(); } slowN = okN = 0; } } // 跑不動就降解析度
   if (mode === 'pick') return picker.frame(dt);
+  if (checkT > 0 && (checkT -= dt) <= 0 && !r.wipe) checkRider();
   if (mode !== 'pause') { let d = waitBody(dt) ? 0 : dt; while (d > 1e-4) { const s = Math.min(d, 1 / 50); sim(s); d -= s; } hud(dt); if (setup) stepSetup(dt); } fresh();
 }
-if (test) window.G = { picker, look, rider, openPick, life, ren, sim, hud, fresh, stepSetup, waitBody, get setup() { return setup; }, play, finish, home, get r() { return r; }, wave, cam, get mode() { return mode; }, pos }; else requestAnimationFrame(loop);
+if (test) window.G = { checkRider, trouble, picker, look, rider, openPick, life, ren, sim, hud, fresh, stepSetup, waitBody, get setup() { return setup; }, play, finish, home, get r() { return r; }, wave, cam, get mode() { return mode; }, pos }; else requestAnimationFrame(loop);
 fresh(); $('#load').remove(); document.body.classList.add('ready');

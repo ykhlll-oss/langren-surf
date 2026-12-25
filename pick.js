@@ -33,7 +33,7 @@ export function makePick(ren, calm, onChange) {
       t += dt; land = Math.max(0, land - dt * 2.2); if (drag === null) { vel *= Math.exp(-dt * 4); yaw += vel * dt * 30; if (!calm && Math.abs(vel) < .002) yaw += Math.sin(t * .5) * dt * .16; }
       const k = Math.sin(land * Math.PI); pos.y = k * .16 + Math.sin(t * 1.7) * .02; quat.setFromEuler(new T.Euler(Math.sin(t * 1.3) * .04, 0, Math.sin(t * 1.7 + 1) * .05));
       rider.pose({ pos, quat, up, crouch: .16 + .1 * Math.sin(t * 1.7 + .6) + k * .45, lean: Math.sin(t * .9) * .25, air: false, grab: 0, tube: 0, tumble: 0, speed: 5 }, Math.max(dt, .001), t);
-      const w = innerWidth, h = innerHeight, tall = w / h < 1, a = -.72 + yaw, y = .93, D = tall ? 6.4 : 5.1; cam.aspect = w / h; cam.fov = tall ? 40 : 28; cam.position.set(Math.cos(a) * D, y + .55, Math.sin(a) * D); cam.lookAt(0, y, 0); const box = $('.sheet.pick').getBoundingClientRect(); tall ? cam.setViewOffset(w, h, 0, (h - box.top) / 2, w, h) : cam.setViewOffset(w, h, -box.right / 2, 0, w, h); cam.updateProjectionMatrix(); ren.render(scene, cam);
+      const w = innerWidth, h = innerHeight, tall = w / h < 1, a = -.72 + yaw, y = .93, top = Math.max(120, $('.sheet.pick').getBoundingClientRect().top), D = tall ? Math.max(6.4, 3.3 * h / top) : 5.1; cam.aspect = w / h; cam.fov = tall ? 40 : 28; cam.position.set(Math.cos(a) * D, y + .55, Math.sin(a) * D); cam.lookAt(0, y, 0); const box = $('.sheet.pick').getBoundingClientRect(); tall ? cam.setViewOffset(w, h, 0, (h - box.top) / 2, w, h) : cam.setViewOffset(w, h, -box.right / 2, 0, w, h); cam.updateProjectionMatrix(); ren.render(scene, cam);
     },
   };
 }

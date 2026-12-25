@@ -20,7 +20,7 @@ export const bare = p => !p.kid && !p.shape.bust; // 只穿海灘褲；其他人
 export const fitName = (p, f) => f.alt && !bare(p) ? f.alt : f.name;
 
 /* ---------- 布料：畫在布上再包到身上。身體正面在畫布正中間，上面是領口 ---------- */
-const tex = (W, H, f) => { const c = document.createElement('canvas'); c.width = W; c.height = H; f(c.getContext('2d'), W, H); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; t.anisotropy = 4; return t; };
+const tex = (W, H, f) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); if (!g) return null; /* 記憶體不夠時沒有圖案，但人還在 */ f(g, W, H); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; t.anisotropy = 4; return t; };
 const cloth = (W, H, f, o = {}) => new T.MeshStandardMaterial({ map: tex(W, H, f), roughness: .85, side: T.DoubleSide, alphaTest: .5, ...o });
 const fill = (g, c, W, H) => { g.fillStyle = c; g.fillRect(0, 0, W, H); };
 const poly = (g, c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };

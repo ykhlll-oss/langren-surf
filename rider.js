@@ -9,7 +9,7 @@ function tube(mat, nr, ns = 18) {
   const g = new T.BufferGeometry(), n = nr * (ns + 1), P = new Float32Array(n * 3), N = new Float32Array(n * 3), uv = new Float32Array(n * 2), I = [], cs = [], sn = [];
   for (let j = 0; j <= ns; j++) { cs.push(-Math.cos(j / ns * Math.PI * 2)); sn.push(Math.sin(j / ns * Math.PI * 2)); }
   for (let i = 0; i < nr; i++) for (let j = 0; j <= ns; j++) { const k = i * (ns + 1) + j; uv[k * 2] = j / ns; uv[k * 2 + 1] = i / (nr - 1); if (i && j < ns) { const a = k - ns - 1; I.push(a, a + 1, k, a + 1, k + 1, k); } }
-  g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(I);
+  g.setAttribute('position', new T.BufferAttribute(P, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('normal', new T.BufferAttribute(N, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(I);
   const mesh = new T.Mesh(g, mat); mesh.frustumCulled = false;
   return { mesh, nr, ring(i, c, s, f, w, df, db, flap = 0, t = 0) { let o = i * (ns + 1) * 3; for (let j = 0; j <= ns; j++, o += 3) { const a = cs[j], b = sn[j], e = flap ? flap * Math.sin(j / ns * Math.PI * 6 + t * 13 + i * .9) : 0, x = b * (w + e), y = a * ((a > 0 ? df : db) + e), p = b / w, q = a / (a > 0 ? df : db), l = 1 / Math.hypot(p, q); P[o] = c.x + s.x * x + f.x * y; P[o + 1] = c.y + s.y * x + f.y * y; P[o + 2] = c.z + s.z * x + f.z * y; N[o] = (s.x * p + f.x * q) * l; N[o + 1] = (s.y * p + f.y * q) * l; N[o + 2] = (s.z * p + f.z * q) * l; } }, done() { g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; } };
 }
@@ -29,6 +29,7 @@ function chain(mat, n, seg, w, flat, o = {}) {
     for (let i = 0; i < n; i++) { d.copy(p[Math.min(n - 1, i + 1)]).sub(p[Math.max(0, i - 1)]).normalize(); const tw = flat ? Math.sin(t * 6 - i * .6) * .5 : 0; s.set(0, Math.cos(tw), Math.sin(tw)).addScaledVector(d, -s.dot(d)).normalize(); f.crossVectors(d, s); const e = i === n - 1 ? .5 : 1; tb.ring(i, p[i], s, f, w(i) * e, flat || w(i) * e, flat || w(i) * e); } tb.done();
   } };
 }
+export const trouble = []; // 出過的錯，畫不出人物時顯示給玩家截圖
 export function makeRider(scene) {
   const g = new T.Group(); scene.add(g);
   const M = { deck: new T.MeshStandardMaterial({ roughness: .38 }), fin: new T.MeshStandardMaterial({ color: '#1f6f8a', roughness: .4 }) };
@@ -37,8 +38,23 @@ export function makeRider(scene) {
   for (const [x, z] of [[-.72, .16], [-.72, -.16], [-.88, 0]]) { const f = new T.Mesh(new T.ConeGeometry(.07, .17, 4), M.fin); f.scale.z = .2; f.rotation.x = Math.PI; f.position.set(x, -.08, z); board.add(f); }
   // 身體：換人或換衣服時整個重做
   const body = new T.Group(); g.add(body); let B = null, sig = '';
+  // 新的做好了才丟掉舊的；中途出錯就把舊的放回去，不會只剩板子
   function setLook(p, fit) {
-    const key = p.id + fit; if (key === sig) return; sig = key; const old = B; if (old) { body.clear(); old.loose.forEach(o => scene.remove(o.mesh)); old.trash.forEach(x => x.dispose()); }
+    const key = p.id + fit; if (key === sig) return; const old = B, kids = [...body.children]; body.clear(); old?.loose.forEach(o => scene.remove(o.mesh));
+    try { build(p, fit); sig = key; old?.trash.forEach(x => x.dispose()); if (plain) simple(); }
+    catch (e) { trouble.push('做人物 ' + e.message); body.clear(); if (!old) throw e; kids.forEach(o => body.add(o)); B = old; old.loose.forEach(o => scene.add(o.mesh)); }
+  }
+  // 顯示卡畫不出正常材質時改用最簡單的
+  let plain = false; const simple = () => { plain = true; const f = o => { if (!o.isMesh || o.material.isMeshBasicMaterial) return; const m = o.material; o.material = new T.MeshBasicMaterial({ color: m.color, map: m.map, vertexColors: m.vertexColors, alphaTest: m.alphaTest, side: m.side }); B.trash.push(o.material); }; body.traverse(f); B.loose.forEach(o => f(o.mesh)); };
+  // 真的畫一次小圖，數一數身體有沒有出現在畫面上。回傳 [身體的形狀, 身體加材質] 佔了幾格
+  let probe; function check(ren) {
+    probe ||= { rt: new T.WebGLRenderTarget(48, 48), cam: new T.OrthographicCamera(-1.2, 1.2, 1.2, -1.2, .1, 20), px: new Uint8Array(48 * 48 * 4), m: new T.MeshBasicMaterial(), s: new T.Scene() };
+    const { rt, cam, px, m, s } = probe, home = body.parent, col = ren.getClearColor(new T.Color()), al = ren.getClearAlpha(), out = []; g.updateMatrixWorld(true); const c = body.localToWorld(V(0, .9, 0)); cam.position.copy(c).add(V(0, 0, 8)); cam.lookAt(c); cam.updateMatrixWorld();
+    const hold = new T.Group(); hold.matrixAutoUpdate = false; hold.matrix.copy(home.matrixWorld); s.add(hold); hold.add(body); ren.setClearColor(0, 0); ren.setRenderTarget(rt);
+    for (const mm of [m, null]) { s.overrideMaterial = mm; ren.clear(); ren.render(s, cam); ren.readRenderTargetPixels(rt, 0, 0, 48, 48, px); let n = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 9) n++; out.push(n); }
+    ren.setRenderTarget(null); ren.setClearColor(col, al); home.add(body); s.remove(hold); return out;
+  }
+  function build(p, fit) {
     const F = makeFit(p, fit), h = p.shape, L = h.limb || 1, trash = [], keep = (o, to = body) => { trash.push(o.geometry, o.material); if (o.material.map) trash.push(o.material.map); to.add(o); return o; };
     const skin = new T.MeshStandardMaterial({ color: p.skin, roughness: .62 }), vc = (r = .62) => new T.MeshStandardMaterial({ vertexColors: true, roughness: r }), solid = (g, r) => keep(new T.Mesh(g, vc(r))), wrap = (m, n, s) => { const t = tube(m, n, s); keep(t.mesh); return t; };
     const bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2)), torsoR = x => { const [w, f, b] = TORSO(x); return [w * (x < 1.1 ? mix(h.hi || 1, h.wa || 1, sm(.7, 1.1, x)) : mix(h.wa || 1, h.sh || 1, sm(1.4, 2, x)) * (x > 2.7 ? .94 : 1)), f * (h.sh || 1) ** .5 + (h.bust || 0) * bump(x, 1.92, .26) + (h.belly || 0) * bump(x, 1.3, .42), b * (h.sh || 1) ** .5]; };
@@ -67,7 +83,10 @@ export function makeRider(scene) {
   const ik = (a, b, l1, l2, pole) => { const d = b.clone().sub(a); let L = d.length(); const m = (l1 + l2) * .998; if (L > m) { b.copy(a).addScaledVector(d, m / L); d.copy(b).sub(a); L = m; } d.divideScalar(L); const k = (l1 * l1 + L * L - l2 * l2) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)); const p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(); return a.clone().addScaledVector(d, k).addScaledVector(p, h); };
   const st = { c: .3, lean: 0, arms: 0, twist: 0, grab: 0, tube: 0, up: V(0, 1, 0), tumble: 0 }, inv = new T.Quaternion(), mt = new T.Matrix4(), fwd = V(), W = V(), k3 = (a, b, t) => a.lerp(b, t);
   // p: {pos, quat（板子）, up（世界座標中身體該立直的方向）, crouch, lean, air, spin, grab, tube, tumble, yell}
+  const ok = Number.isFinite, num = (v, d = 0) => ok(v) ? v : d;
   function pose(p, dt, t) {
+    dt = Math.max(0, num(dt)); for (const k of ['c', 'lean', 'grab', 'tube', 'arms', 'twist']) if (!ok(st[k])) { st[k] = 0; trouble.push('姿勢 ' + k); } if (!ok(st.up.x + st.up.y + st.up.z) || st.up.lengthSq() < .1) { st.up.set(0, 1, 0); trouble.push('姿勢 up'); }
+    p = { ...p, crouch: num(p.crouch, .3), lean: num(p.lean), tube: num(p.tube), twist: num(p.twist) };
     const f = 1 - Math.exp(-dt * 11); st.c = mix(st.c, p.crouch, f); st.lean = mix(st.lean, p.lean, f); st.grab = mix(st.grab, p.grab, f); st.tube = mix(st.tube, p.tube, f * .6); st.arms = mix(st.arms, p.air ? 1 : 0, f); st.twist = mix(st.twist, p.twist || 0, f);
     g.position.copy(p.pos); g.quaternion.copy(p.quat); inv.copy(p.quat).invert(); W.copy(p.up).applyQuaternion(inv); if (W.y < .35) { W.y = .35; } W.normalize(); st.up.lerp(W, f).normalize();
     const u = st.up, c = Math.min(1, st.c), at = (h, x, z) => V(x, .1, 0).addScaledVector(u, h).add(V(0, 0, z)), wob = Math.sin(t * 5.3) * .015;
@@ -94,5 +113,5 @@ export function makeRider(scene) {
     g.updateMatrixWorld(true);
     for (const o of B.loose) { W2.fromArray(o.at); if (o.on === 'head') B.headG.localToWorld(W2); else { const c = o.at; W2.copy(o.on === 'neck' ? spine[3] : chestP).addScaledVector(ax, c[0]).addScaledVector(u, c[1]).addScaledVector(fwd, -c[2] + (o.on === 'tie' ? (B.h.belly || 0) * .5 : 0)); body.localToWorld(W2); } o.step(W2, dt, t, p.speed || 9); }
   }
-  return { g, pose, shadow, setLook };
+  return { g, pose, shadow, setLook, check, simple };
 }

@@ -41,7 +41,7 @@ function noiseTex() {
 U.uNoise.value = noiseTex();
 
 export const GLSL_SKY = `
-uniform vec3 uTop,uMid,uHor,uSun,uDeep,uShal,uGlow,uSunDir; uniform float uDay; uniform sampler2D uNoise;
+uniform vec3 uTop,uMid,uHor,uSun,uDeep,uShal,uGlow,uSunDir; uniform float uDay; uniform highp sampler2D uNoise;
 vec3 sky(vec3 d){float y=max(d.y,0.);vec3 c=mix(uHor,uMid,smoothstep(0.,.22,y));c=mix(c,uTop,smoothstep(.12,.75,y));
  float s=max(dot(d,uSunDir),0.);c+=uSun*(.34*pow(s,9.)*(1.-.5*uDay)+.4*pow(s,90.));return c;}
 `;
@@ -67,7 +67,7 @@ void main(){vec3 d=normalize(vD);vec3 c=sky(d);float s=dot(d,uSunDir);
   xs.forEach((X, i) => us.forEach((u, j) => { const o = (i * m + j) * 3; pos[o] = X; pos[o + 1] = u; if (i && j) { const a = (i - 1) * m + j - 1, b = a + 1, c = a + m, d = c + 1; idx.push(a, b, c, b, d, c); } }));
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(idx);
   const sea = new T.Mesh(g, mat(GLSL_WAVE + `
-uniform sampler2D uNoise;uniform float uX0;varying vec3 vP,vN,vX;varying vec4 vI;
+uniform highp sampler2D uNoise;uniform float uX0;varying vec3 vP,vN,vX;varying vec4 vI;
 vec3 P(float x,float u){vec3 p=prof(x,u);float s=sAt(x);vec3 r=vec3(x,p.y,p.x);
  float back=smoothstep(-9.,-34.,p.x);r.y+=back*(.75*sin((p.x+uTime*3.)*.16+x*.012)+.35*sin((p.x+uTime*2.4)*.31-x*.05));
  float ft=smoothstep(12.,40.,p.x);r.y+=ft*.12*sin(p.x*.35-uTime*1.3+x*.06);

@@ -32,7 +32,7 @@ let farT = 0;
 // p 是 33 個骨架點（0～1），dt 秒，as 畫面寬高比
 export function read(p, dt, as) {
   const vis = i => p[i].visibility ?? 1, inside = i => p[i].y < 1.02 && p[i].y > -.02;
-  if (!p || vis(11) < .5 || vis(12) < .5) {
+  if (!p || !(vis(11) >= .5 && vis(12) >= .5) || ![0, 11, 12, 15, 16, 23, 24, 27, 28].every(i => Number.isFinite(p[i].x + p[i].y))) {
     body.seen = false; body.lost += dt; body.zone = MISS; body.steer *= .8; body.stall = false;
     if (body.depth < .3 || body.lost > 2.5) { body.crouch = false; body.depth = 0; } // 蹲到出鏡頭時，先當作還蹲著
     if (!body.ready) { N = null; body.calib = 0; } return;
@@ -51,7 +51,7 @@ export function read(p, dt, as) {
     body.calib = Math.min(1, N.t / 1.1); if (N.t >= 1.1 && N.k >= 5) body.ready = true; return;
   }
   const side = (sx - N.sx) / N.tor, raw = (hips && N.hips ? (ang - N.ang) / .3 : side * 1.6) + cl(side, -.6, .6) * .5, dz = Math.abs(raw) < .12 ? 0 : raw - Math.sign(raw) * .12;
-  body.steer += (cl(dz, -1, 1) - body.steer) * .5;
+  body.steer = (Number.isFinite(body.steer) ? body.steer : 0) * .5 + (Number.isFinite(dz) ? cl(dz, -1, 1) : 0) * .5;
   // 蹲低：肩膀下降，或腿變短，哪個明顯就用哪個。1 = 一定算蹲
   const drop = (sy - N.sy) / N.tor, tilt = 1 - Math.cos(ang - N.ang), fold = legs && N.legs > N.tor * .8 ? 1 - legs / N.legs : 0;
   const want = cl(Math.max((drop - tilt) / .24, fold / .2), 0, 1.6); body.depth += (want - body.depth) * .6; body.crouch = body.depth > (body.crouch ? .55 : .85);
