@@ -79,14 +79,12 @@ export function prof(x, u, out = tmp) { // u 是格子座標（可有小數）�
 export function uOf(x, q) { let lo = U_CREST, hi = U_TROUGH + 24; for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; prof(x, m)[2] > q ? lo = m : hi = m; } return (lo + hi) / 2; }
 export function point(x, q, v = new T.Vector3()) { const p = prof(x, uOf(x, q)); return v.set(x, p[1], p[0]); }
 // 可以站的最高點：浪峰，或浪面開始變成天花板的地方
-export function qTop(x) {
-  const h = hAt(x); let py = -1;
-  for (let u = U_TROUGH; u > U_TIP; u -= 1) {
-    const a = prof(x, u, [0, 0, 0]), b = prof(x, u - 1, [0, 0, 0]);
-    if (b[0] - a[0] > .15 * Math.abs(b[1] - a[1]) && a[1] > h) return a[2];
-  }
-  return prof(x, U_CREST + 13)[2];
-}
+const QT = Float32Array.from({ length: NS }, (_, si) => { // 只跟崩潰程度有關，先算好
+  const at = (u, c) => data[(si * NU + u) * 4 + c];
+  for (let u = U_TROUGH; u > U_TIP; u--) if (at(u - 1, 0) - at(u, 0) > .15 * Math.abs(at(u - 1, 1) - at(u, 1)) && at(u, 1) > 1) return at(u, 2);
+  return at(U_CREST + 13, 2);
+});
+export function qTop(x) { const s = Math.max(0, sAt(x)) / SMAX * (NS - 1), i = Math.min(NS - 2, Math.floor(s)); return hAt(x) * mix(QT[i], QT[i + 1], s - i); }
 // 從上往下看，前側水面在 z 的高度與弧長（空中落水用）
 export function surfaceAt(x, z) {
   const a = [0, 0, 0], b = [0, 0, 0];
