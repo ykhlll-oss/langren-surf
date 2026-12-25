@@ -3,6 +3,7 @@ import { wave, sAt, hAt, prof, point, uOf, qTop, surfaceAt, sm, mix } from './wa
 import { build, setDay, U } from './world.js';
 import { makeRider } from './rider.js';
 import { makeLife } from './life.js';
+import { look, lookName, makePick } from './pick.js';
 import * as au from './audio.js';
 import { body, startBody, stopBody, recalibrate } from './body.js';
 
@@ -11,7 +12,7 @@ const touch = matchMedia('(hover: none) and (pointer: coarse)').matches, calm = 
 const LEN = 1500, BARREL = [[.26, .37], [.6, .74]];
 let ren;
 try { ren = new T.WebGLRenderer({ canvas: $('#view'), antialias: true, stencil: true, powerPreference: 'high-performance' }); } catch { $('#load').textContent = '這台裝置的瀏覽器開不了 3D 畫面，換一個瀏覽器或電腦試試。'; throw new Error('webgl'); }
-const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1, .12, 9000), world = build(scene, touch), rider = makeRider(scene), life = makeLife(scene, world);
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1, .12, 9000), world = build(scene, touch), rider = makeRider(scene), picker = makePick(ren, calm, () => dress()), life = makeLife(scene, world);
 const hemi = new T.HemisphereLight('#fff', '#2b8fa0', 1.7), sun = new T.DirectionalLight('#fff', 2.6), fill = new T.DirectionalLight('#ffe9d8', .9); fill.position.set(-5, 4, 6); scene.add(hemi, sun, fill);
 let pr = Math.min(devicePixelRatio || 1, touch ? 1.5 : 1.75);
 function size() { const w = innerWidth, h = innerHeight; ren.setPixelRatio(pr); ren.setSize(w, h, false); cam.aspect = w / h; U.uPx.value = h * pr * .9; }
@@ -45,7 +46,8 @@ function reset() {
 const key = {}, tc = { id: null, x: 0, steer: 0, crouch: false, stall: false };
 const KEYS = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowDown: 's', KeyS: 's', Space: 'c', ArrowUp: 'c', KeyW: 'c' };
 addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return; const k = KEYS[e.code]; if (k) { key[k] = 1; if (mode !== 'title' || !e.target.closest?.('button')) e.preventDefault(); }
+  if (e.metaKey || e.ctrlKey || e.altKey) return; const k = KEYS[e.code]; if (k) { key[k] = 1; if (!/title|pick/.test(mode) || !e.target.closest?.('button') || mode === 'pick' && e.code !== 'Space') e.preventDefault(); }
+  if (mode === 'pick') { if (k === 'l' || k === 'r') picker.step(k === 'l' ? -1 : 1); else if (!e.repeat && (e.code === 'Escape' || e.code === 'Enter' && !e.target.closest?.('button'))) home(); return; }
   if (e.repeat) return; if (e.code === 'KeyM') { mute(); return; } if (e.code === 'KeyP' || e.code === 'Escape') { if (mode === 'play') pause(); else if (mode === 'pause') resume(); return; }
   if (e.target.closest?.('button') && /Enter|Space/.test(e.code)) return; if (setup) { if (e.code === 'Escape') home(); return; } if (mode === 'title' && (k || e.code === 'Enter')) play(false); else if (mode === 'end' && endT > 1.5 && (e.code === 'Enter' || e.code === 'Space')) play(body.on);
 });
@@ -176,6 +178,8 @@ function play(b) {
     : touch ? [[.4, '手指按住往左滑，衝上浪頂', 4], [5, '往右滑，衝下浪底，速度會變快', 4], [10, '按住「壓低」再放開，可以加速', 4], [15.5, '一路往左衝出浪頂，就會飛起來', 4.5], [21, '飛在空中左右滑是轉圈，「收速」是抓板', 4.5]]
       : [[.4, '按 ← 衝上浪頂', 4], [5, '按 → 衝下浪底，速度會變快', 4], [10, '按住空白鍵再放開，可以加速', 4], [15.5, '一路按 ← 衝出浪頂，就會飛起來', 4.5], [21, '飛在空中按 ← → 轉圈，按 ↓ 抓板', 4.5]];
 }
+function dress() { rider.setLook(look.p, look.f); $('#now').textContent = lookName(); }
+function openPick() { au.start(); endBody(); mode = 'pick'; show('pick'); hint(''); $('#pop').className = ''; picker.open(); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; show('pause'); au.suspend(true); $('#resume').focus(); }
 function resume() { mode = 'play'; show('play'); au.suspend(false); document.activeElement?.blur?.(); }
 function home() { au.suspend(false); endBody(); reset(); r.bot = 1; r.x = 80; wave.xb = 70; mode = 'title'; show('title'); camera.lx = r.x; $('#dunk').classList.remove('on'); hint(''); $('#pop').className = ''; bestLine(); sim(1 / 60, true); }
@@ -209,16 +213,17 @@ async function playBody() {
 }
 const mute = () => { const m = au.toggleMute(); $('#mute').setAttribute('aria-pressed', m); $('#mute').setAttribute('aria-label', m ? '開聲音' : '關聲音'); };
 $('#mute').setAttribute('aria-pressed', au.isMuted());
-$('#go').addEventListener('click', () => play(false)); $('#goBody').addEventListener('click', playBody); $('#skip').addEventListener('click', () => { body.loose = true; setup = null; play(true); }); $('#mute').addEventListener('click', e => { mute(); e.currentTarget.blur(); }); $('#pause').addEventListener('click', pause); $('#resume').addEventListener('click', resume); $('#again').addEventListener('click', () => play(body.on)); $('#restart').addEventListener('click', () => { au.suspend(false); play(body.on); }); document.querySelectorAll('.home').forEach(b => b.addEventListener('click', home)); $('#recal').addEventListener('click', e => { recalibrate(); e.currentTarget.blur(); });
+$('#goPick').addEventListener('click', openPick); $('.repick').addEventListener('click', openPick); $('#picked').addEventListener('click', home); $('#go').addEventListener('click', () => play(false)); $('#goBody').addEventListener('click', playBody); $('#skip').addEventListener('click', () => { body.loose = true; setup = null; play(true); }); $('#mute').addEventListener('click', e => { mute(); e.currentTarget.blur(); }); $('#pause').addEventListener('click', pause); $('#resume').addEventListener('click', resume); $('#again').addEventListener('click', () => play(body.on)); $('#restart').addEventListener('click', () => { au.suspend(false); play(body.on); }); document.querySelectorAll('.home').forEach(b => b.addEventListener('click', home)); $('#recal').addEventListener('click', e => { recalibrate(); e.currentTarget.blur(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') pause(); else au.suspend(true); } else if (mode !== 'pause') au.suspend(false); });
 
 if (touch) { document.body.classList.add('touch'); $('#go small').textContent = '手指左右滑，或點畫面任何地方開始'; }
-home(); let last = 0, slowN = 0, okN = 0; const test = location.hash === '#test';
+dress(); home(); let last = 0, slowN = 0, okN = 0; const test = location.hash === '#test';
 const fresh = () => ren.render(scene, cam);
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (document.hidden) return; const dt = Math.min(.05, raw);
   if (raw < .2) { if (raw > .024) slowN++; else okN++; if (slowN + okN > 90) { if (slowN > 45 && pr > .7) { pr = Math.max(.7, pr * .82); size(); } slowN = okN = 0; } } // 跑不動就降解析度
+  if (mode === 'pick') return picker.frame(dt);
   if (mode !== 'pause') { let d = waitBody(dt) ? 0 : dt; while (d > 1e-4) { const s = Math.min(d, 1 / 50); sim(s); d -= s; } hud(dt); if (setup) stepSetup(dt); } fresh();
 }
-if (test) window.G = { life, ren, sim, hud, fresh, stepSetup, waitBody, get setup() { return setup; }, play, finish, home, get r() { return r; }, wave, cam, get mode() { return mode; }, pos }; else requestAnimationFrame(loop);
+if (test) window.G = { picker, look, rider, openPick, life, ren, sim, hud, fresh, stepSetup, waitBody, get setup() { return setup; }, play, finish, home, get r() { return r; }, wave, cam, get mode() { return mode; }, pos }; else requestAnimationFrame(loop);
 fresh(); $('#load').remove(); document.body.classList.add('ready');

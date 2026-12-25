@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>浪人</title>
-<meta name="claude:search" content="浪人是一個 3D 衝浪小遊戲。玩家控制戴斗笠、圍紅圍巾的衝浪手，在日出時沿著一道浪衝到岸邊的早餐店，途中轉彎、飛越浪頂、鑽管浪、收集浮球，還會遇見海龜、魟魚、海豚和鯨魚。可以用鍵盤、觸控，或在鏡頭前用身體傾斜來操控。Surfing game, wave riding, barrel, motion control.">
+<meta name="claude:search" content="浪人是一個 3D 衝浪小遊戲。有十個人物、六套衣服可以選，從小學生到阿公阿嬤，從斗笠浪人到西裝皮鞋。玩家在日出時沿著一道浪衝到岸邊的早餐店，途中轉彎、飛越浪頂、鑽管浪、收集浮球，還會遇見海龜、魟魚、海豚和鯨魚。可以用鍵盤、觸控，或在鏡頭前用身體傾斜來操控。Surfing game, wave riding, barrel, motion control.">
 <meta name="description" content="日出下水，沿著一道浪一路衝到早餐店。用鍵盤、手指，或站在鏡頭前用身體玩。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="浪人">
@@ -17,11 +17,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<script type="importmap">{"imports": {"./audio.js": "./audio.js?v=12251032", "./body.js": "./body.js?v=12251032", "./life.js": "./life.js?v=12251032", "./rider.js": "./rider.js?v=12251032", "./wave.js": "./wave.js?v=12251032", "./world.js": "./world.js?v=12251032"}}</script>
+<script type="importmap">{"imports": {"./audio.js": "./audio.js?v=12251116", "./body.js": "./body.js?v=12251116", "./life.js": "./life.js?v=12251116", "./people.js": "./people.js?v=12251116", "./pick.js": "./pick.js?v=12251116", "./rider.js": "./rider.js?v=12251116", "./wave.js": "./wave.js?v=12251116", "./world.js": "./world.js?v=12251116"}}</script>
 <meta name="theme-color" content="#c987a8">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=WDXL+Lubrifont+TC&display=swap">
-<link rel="stylesheet" href="style.css?v=12251032">
+<link rel="stylesheet" href="style.css?v=12251116">
 </head>
 <body data-mode="title">
 <canvas id="view"></canvas>
@@ -34,6 +34,7 @@
   <div class="ways">
     <button id="go"><b>開始衝浪</b><small>方向鍵操控，或點畫面任何地方開始</small></button>
     <button id="goBody"><b>用身體玩</b><small>開鏡頭，離螢幕約兩公尺站著玩</small></button>
+    <button id="goPick"><b>選人物</b><small id="now"></small></button>
   </div>
   <p id="best"></p>
 </main>
@@ -59,6 +60,13 @@
 </div>
 <div id="lost"><b>看不到你</b><span>站回鏡頭前，會自動繼續</span></div>
 
+<section class="sheet pick" aria-label="選人物">
+  <h2 id="name"></h2><p id="note"></p>
+  <div id="who" role="group" aria-label="人物"></div>
+  <h3>穿什麼</h3>
+  <div id="wear" role="group" aria-label="衣服"></div>
+  <div class="row"><button id="picked" class="main">就選這位</button><button id="dice">隨機</button></div>
+</section>
 <section class="sheet pause" aria-label="暫停">
   <h2>先漂一下</h2>
   <dl class="keys"><div><dt>← →</dt><dd>上浪、下浪，空中轉圈</dd></div><div><dt>空白鍵</dt><dd>壓低，放開加速</dd></div><div><dt>↓</dt><dd>收速，空中抓板</dd></div></dl>
@@ -69,8 +77,8 @@
   <div id="total"></div><p id="rec"></p>
   <dl id="stats"></dl>
   <p id="met"></p>
-  <div class="row"><button id="again" class="main">再衝一次</button><button class="home">回首頁</button></div>
+  <div class="row"><button id="again" class="main">再衝一次</button><button class="repick">換人物</button><button class="home">回首頁</button></div>
 </section>
-<script type="module" src="main.js?v=12251032"></script>
+<script type="module" src="main.js?v=12251116"></script>
 </body>
 </html>
