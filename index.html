@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>浪人</title>
+<meta name="claude:search" content="浪人是一個 3D 衝浪小遊戲。玩家控制戴斗笠、圍紅圍巾的衝浪手，在日出時沿著一道浪衝到岸邊的早餐店，途中轉彎、飛越浪頂、鑽管浪、收集浮球。可以用鍵盤、觸控，或在鏡頭前用身體傾斜來操控。Surfing game, wave riding, barrel, motion control.">
+<meta name="description" content="日出下水，沿著一道浪一路衝到早餐店。用鍵盤、手指，或站在鏡頭前用身體玩。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="浪人">
+<meta property="og:description" content="日出下水，一道浪衝到早餐店。點開就能玩的衝浪小遊戲。">
+<meta property="og:url" content="https://ykhlll-oss.github.io/langren-surf/">
+<meta property="og:image" content="https://ykhlll-oss.github.io/langren-surf/cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#c987a8">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=WDXL+Lubrifont+TC&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="title">
+<canvas id="view"></canvas>
+<div id="load">海浪準備中…</div>
+<div id="dunk"></div>
+
+<main class="title">
+  <h1>浪人</h1>
+  <p>日出下水，一道浪衝到早餐店。</p>
+  <div class="ways">
+    <button id="go"><b>開始衝浪</b><small>方向鍵操控，或點畫面任何地方開始</small></button>
+    <button id="goBody"><b>用身體玩</b><small>開鏡頭，離螢幕約兩公尺站著玩</small></button>
+  </div>
+  <p id="best"></p>
+</main>
+
+<div class="hud">
+  <div class="top"><div><span id="score">0</span><span id="chain"></span></div><div id="way" aria-hidden="true"><i id="me"></i></div></div>
+  <div id="tube"></div>
+</div>
+<div id="pop" role="status"><b> </b><span> </span></div>
+<div id="hint"></div>
+<div class="tools">
+  <button id="pause" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  <button id="mute" aria-label="關聲音"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="x" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+</div>
+<div class="pads"><button id="bS">收速</button><button id="bC">壓低</button></div>
+<div id="cam" hidden>
+  <div id="say" role="status"></div>
+  <canvas id="sk" width="480" height="360"></canvas>
+  <p></p><button id="recal">重新對準</button>
+  <div class="setup"><div class="bar"><i id="calib"></i></div><ol id="steps"><li>站好</li><li>左傾</li><li>右傾</li><li>蹲低</li></ol>
+  <div class="row"><button id="skip">跳過，直接玩</button><button class="home">回首頁</button></div><small>影像只在這台裝置上處理，不會傳出去</small></div>
+</div>
+<div id="lost"><b>看不到你</b><span>站回鏡頭前，會自動繼續</span></div>
+
+<section class="sheet pause" aria-label="暫停">
+  <h2>先漂一下</h2>
+  <dl class="keys"><div><dt>← →</dt><dd>上浪、下浪，空中轉圈</dd></div><div><dt>空白鍵</dt><dd>壓低，放開加速</dd></div><div><dt>↓</dt><dd>收速，空中抓板</dd></div></dl>
+  <div class="row"><button id="resume" class="main">繼續</button><button id="restart">重來</button><button class="home">回首頁</button></div>
+</section>
+<section class="sheet end" aria-label="成績">
+  <h2 id="rank"></h2><p id="food"></p>
+  <div id="total"></div><p id="rec"></p>
+  <dl id="stats"></dl>
+  <div class="row"><button id="again" class="main">再衝一次</button><button class="home">回首頁</button></div>
+</section>
+<script type="module" src="main.js"></script>
+</body>
+</html>
