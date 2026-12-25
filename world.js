@@ -40,7 +40,7 @@ function noiseTex() {
 }
 U.uNoise.value = noiseTex();
 
-const GLSL_SKY = `
+export const GLSL_SKY = `
 uniform vec3 uTop,uMid,uHor,uSun,uDeep,uShal,uGlow,uSunDir; uniform float uDay; uniform sampler2D uNoise;
 vec3 sky(vec3 d){float y=max(d.y,0.);vec3 c=mix(uHor,uMid,smoothstep(0.,.22,y));c=mix(c,uTop,smoothstep(.12,.75,y));
  float s=max(dot(d,uSunDir),0.);c+=uSun*(.34*pow(s,9.)*(1.-.5*uDay)+.4*pow(s,90.));return c;}
@@ -121,7 +121,7 @@ void main(){vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;vec3 n=normali
  c=mix(c,sky(normalize(vec3(-V.x,.015,-V.z))),1.-exp(-pow(dist*.0021,1.6)));
  if(sd<-3.)discard;
  gl_FragColor=vec4(c,1.);}`, { side: T.DoubleSide }));
-  sea.frustumCulled = false; scene.add(sea);
+  sea.frustumCulled = false; sea.renderOrder = -3; /* 先畫海並做記號，生物才能只畫在海水裡 */ sea.material.stencilWrite = true; sea.material.stencilRef = 1; sea.material.stencilZPass = T.ReplaceStencilOp; scene.add(sea);
 
   // 岸：跟著 uShore 靠近
   const land = new T.Group(); scene.add(land);
@@ -146,7 +146,7 @@ p=modelMatrix*p;vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
   const ridge = (z, h, col, seed, f) => { const g = new T.PlaneGeometry(9000, 1, 700, 6), p = g.attributes.position, c = [], k = C(col); for (let i = 0; i < p.count; i++) { const x = p.getX(i) + 1500, v = p.getY(i) + .5, n = Math.abs(Math.sin(x * f + seed)) * .5 + .3 * Math.abs(Math.sin(x * f * 2.7 + seed * 3)) + .16 * Math.sin(x * f * 6.1 + seed) + .07 * Math.sin(x * f * 17) + .04 * Math.sin(x * f * 41); p.setXYZ(i, x, v * h * (.42 + n * .6), z - (1 - v) * h * 1.3 + 30 * Math.sin(x * .011 + v * 5)); const q = .8 + .3 * v; c.push(k.r * q, k.g * q, k.b * q); } g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); land.add(new T.Mesh(addLamp(g), flat)); };
   ridge(1500, 620, '#6d8a8c', 1, .0011); ridge(820, 330, '#4f7f68', 4, .0019); ridge(400, 105, '#3f7a50', 2.4, .0042);
   // 房子
-  const parts = (list) => { const P = [], N = [], K = [], L = []; for (const [geo, col, m, lamp = 0] of list) { const g = geo.toNonIndexed(); g.applyMatrix4(m); const k = C(col); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) { K.push(k.r, k.g, k.b); L.push(lamp); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(K, 3)); g.setAttribute('lamp', new T.Float32BufferAttribute(L, 1)); return g; };
+  const parts = (list) => { const P = [], N = [], K = [], L = []; for (const [geo, col, m, lamp = 0] of list) { const g = geo.toNonIndexed(); g.applyMatrix4(m); const k = col && C(col), own = g.attributes.color; P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) { k ? K.push(k.r, k.g, k.b) : K.push(own.getX(i), own.getY(i), own.getZ(i)); L.push(lamp); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(K, 3)); g.setAttribute('lamp', new T.Float32BufferAttribute(L, 1)); return g; };
   const M = (x, y, z, sx = 1, sy = 1, sz = 1, ry = 0, rz = 0) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(0, ry, rz)), new T.Vector3(sx, sy, sz));
   const box = new T.BoxGeometry(1, 1, 1), cyl = new T.CylinderGeometry(1, 1, 1, 10), cone = new T.ConeGeometry(1, 1, 12);
   const houseGeo = fl => { const l = [[box, '#ffffff', M(0, fl * 1.6, 0, 9, fl * 3.2, 9)], [box, '#8a9aa6', M(1.5, fl * 3.2 + .9, 1, 3.4, 1.8, 3)], [cyl, '#c9d3d8', M(-2.5, fl * 3.2 + 1.1, 0, .9, 1.7, .9)]]; for (let f = 0; f < fl; f++) for (let i = -1; i < 2; i++) l.push([box, f ? '#4d6478' : '#d86a4a', M(i * 2.8, f * 3.2 + 1.8, -4.55, 1.7, f ? 1.5 : 2.4, .2), (f * 3 + i * 5 + fl) % 4 ? .95 : 0]), l.push([box, '#e8e0d2', M(i * 2.8, f * 3.2 + .8, -4.9, 2.1, .25, .9)]); return parts(l); };

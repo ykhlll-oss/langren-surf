@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>浪人</title>
-<meta name="claude:search" content="浪人是一個 3D 衝浪小遊戲。玩家控制戴斗笠、圍紅圍巾的衝浪手，在日出時沿著一道浪衝到岸邊的早餐店，途中轉彎、飛越浪頂、鑽管浪、收集浮球。可以用鍵盤、觸控，或在鏡頭前用身體傾斜來操控。Surfing game, wave riding, barrel, motion control.">
+<meta name="claude:search" content="浪人是一個 3D 衝浪小遊戲。玩家控制戴斗笠、圍紅圍巾的衝浪手，在日出時沿著一道浪衝到岸邊的早餐店，途中轉彎、飛越浪頂、鑽管浪、收集浮球，還會遇見海龜、魟魚、海豚和鯨魚。可以用鍵盤、觸控，或在鏡頭前用身體傾斜來操控。Surfing game, wave riding, barrel, motion control.">
 <meta name="description" content="日出下水，沿著一道浪一路衝到早餐店。用鍵盤、手指，或站在鏡頭前用身體玩。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="浪人">
@@ -17,10 +17,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
+<script type="importmap">{"imports": {"./audio.js": "./audio.js?v=12251032", "./body.js": "./body.js?v=12251032", "./life.js": "./life.js?v=12251032", "./rider.js": "./rider.js?v=12251032", "./wave.js": "./wave.js?v=12251032", "./world.js": "./world.js?v=12251032"}}</script>
 <meta name="theme-color" content="#c987a8">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=WDXL+Lubrifont+TC&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=12251032">
 </head>
 <body data-mode="title">
 <canvas id="view"></canvas>
@@ -43,6 +44,7 @@
 </div>
 <div id="pop" role="status"><b> </b><span> </span></div>
 <div id="hint"></div>
+<div id="meet" role="status"></div>
 <div class="tools">
   <button id="pause" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   <button id="mute" aria-label="關聲音"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="x" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
@@ -66,8 +68,9 @@
   <h2 id="rank"></h2><p id="food"></p>
   <div id="total"></div><p id="rec"></p>
   <dl id="stats"></dl>
+  <p id="met"></p>
   <div class="row"><button id="again" class="main">再衝一次</button><button class="home">回首頁</button></div>
 </section>
-<script type="module" src="main.js"></script>
+<script type="module" src="main.js?v=12251032"></script>
 </body>
 </html>

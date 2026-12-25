@@ -2,6 +2,7 @@ import * as T from './three.js';
 import { wave, sAt, hAt, prof, point, uOf, qTop, surfaceAt, sm, mix } from './wave.js';
 import { build, setDay, U } from './world.js';
 import { makeRider } from './rider.js';
+import { makeLife } from './life.js';
 import * as au from './audio.js';
 import { body, startBody, stopBody, recalibrate } from './body.js';
 
@@ -9,8 +10,8 @@ const $ = s => document.querySelector(s), V = (x = 0, y = 0, z = 0) => new T.Vec
 const touch = matchMedia('(hover: none) and (pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LEN = 1500, BARREL = [[.26, .37], [.6, .74]];
 let ren;
-try { ren = new T.WebGLRenderer({ canvas: $('#view'), antialias: true, powerPreference: 'high-performance' }); } catch { $('#load').textContent = '這台裝置的瀏覽器開不了 3D 畫面，換一個瀏覽器或電腦試試。'; throw new Error('webgl'); }
-const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1, .12, 9000), world = build(scene, touch), rider = makeRider(scene);
+try { ren = new T.WebGLRenderer({ canvas: $('#view'), antialias: true, stencil: true, powerPreference: 'high-performance' }); } catch { $('#load').textContent = '這台裝置的瀏覽器開不了 3D 畫面，換一個瀏覽器或電腦試試。'; throw new Error('webgl'); }
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1, .12, 9000), world = build(scene, touch), rider = makeRider(scene), life = makeLife(scene, world);
 const hemi = new T.HemisphereLight('#fff', '#2b8fa0', 1.7), sun = new T.DirectionalLight('#fff', 2.6), fill = new T.DirectionalLight('#ffe9d8', .9); fill.position.set(-5, 4, 6); scene.add(hemi, sun, fill);
 let pr = Math.min(devicePixelRatio || 1, touch ? 1.5 : 1.75);
 function size() { const w = innerWidth, h = innerHeight; ren.setPixelRatio(pr); ren.setSize(w, h, false); cam.aspect = w / h; U.uPx.value = h * pr * .9; }
@@ -21,8 +22,6 @@ const { parts, M, flat, geo } = world, inst = (g, n) => { const m = new T.Instan
 const floatG = parts([[new T.SphereGeometry(.34, 16, 12), '#ffce3a', M(0, 0, 0)], [new T.TorusGeometry(.35, .04, 6, 20), '#fff6da', M(0, 0, 0, 1, 1, 1, 0, .5)], [new T.TorusGeometry(.35, .04, 6, 20), '#fff6da', M(0, 0, 0, 1, 1, 1, 1.57, .3)]]);
 const buoyG = parts([[geo.cyl, '#f04a2c', M(0, .3, 0, .62, .8, .62)], [geo.cyl, '#ffffff', M(0, .45, 0, .64, .22, .64)], [geo.cone, '#f04a2c', M(0, 1.3, 0, .5, 1.3, .5)], [geo.cyl, '#7a2417', M(0, 2.2, 0, .05, .8, .05)], [geo.box, '#ffd24d', M(-.4, 2.45, 0, .8, .45, .04)]]);
 const NF = 110, NB = 14, floats = inst(floatG, NF), buoys = inst(buoyG, NB); let F = [], O = [];
-const dolG = (() => { const p = []; for (let i = 0; i <= 14; i++) { const t = i / 14; p.push(new T.Vector2(.36 * Math.pow(Math.sin(Math.PI * Math.min(1, .04 + t * .93)), .8) * (1 - .45 * t) + .01, t * 2.5 - 1.25)); } const g = new T.LatheGeometry(p, 14); g.rotateZ(Math.PI / 2); const q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) - .16 * q.getX(i) ** 2); g.computeVertexNormals(); const b = new T.SphereGeometry(1, 10, 8); return parts([[g, '#5d8298', M(0, 0, 0)], [b, '#6f94a8', M(1.32, -.33, 0, .26, .08, .09)], [b, '#4f7388', M(-.1, .42, 0, .22, .27, .035, 0, .5)], [b, '#4f7388', M(.45, -.3, .3, .16, .04, .3)], [b, '#4f7388', M(.45, -.3, -.3, .16, .04, .3)], [b, '#4f7388', M(-1.35, -.3, .2, .17, .04, .3, .5)], [b, '#4f7388', M(-1.35, -.3, -.2, .17, .04, .3, -.5)]]); })();
-const dol = [0, 1, 2].map(() => { const m = new T.Mesh(dolG, flat); m.frustumCulled = false; scene.add(m); return m; });
 // 板子劃過的白痕：水往浪頂流，所以痕跡會跟著爬上去
 const TR = 70, trail = [], trG = new T.BufferGeometry(); trG.setAttribute('position', new T.BufferAttribute(new Float32Array(TR * 6), 3)); trG.setAttribute('al', new T.BufferAttribute(new Float32Array(TR * 4), 2));
 { const i = []; for (let k = 1; k < TR; k++) { const a = k * 2; i.push(a - 2, a - 1, a, a - 1, a + 1, a); } trG.setIndex(i); }
@@ -35,8 +34,8 @@ const pr01 = () => clamp(r.x / LEN, 0, 1), inBarrel = p => BARREL.some(b => p > 
 const curve = (k, p) => { let i = 0; while (i < k.length - 2 && k[i + 1][0] < p) i++; return mix(k[i][1], k[i + 1][1], sm(k[i][0], k[i + 1][0], p)); };
 const SIZE = [[0, .82], [.12, .92], [.3, 1.08], [.5, 1.05], [.66, 1.2], [.86, .98], [1, .42]];
 function reset() {
-  r = { x: 0, q: 5, th: -.5, v: 9.5, dth: 0, air: null, wipe: 0, safe: 2.5, charge: 0, pump: 0, score: 0, chain: 0, chainT: 0, coins: 0, tubeT: 0, tubeBest: 0, tubeSum: 0, airBest: 0, falls: 0, tricks: 0, spinBest: 0, peak: 0, d: 14, tube: 0, bot: 0, steer: 0, run: 0, barrelSaid: -1 };
-  wave.xb = -13; wave.tube = 4; wave.size = SIZE[0][1]; trail.length = 0;
+  r = { x: 0, q: 5, th: -.5, v: 9.5, dth: 0, air: null, wipe: 0, safe: 2.5, charge: 0, pump: 0, score: 0, chain: 0, chainT: 0, coins: 0, met: new Set(), tubeT: 0, tubeBest: 0, tubeSum: 0, airBest: 0, falls: 0, tricks: 0, spinBest: 0, peak: 0, d: 14, tube: 0, bot: 0, steer: 0, run: 0, barrelSaid: -1 };
+  wave.xb = -13; wave.tube = 4; wave.size = SIZE[0][1]; trail.length = 0; life.reset();
   const R = (s => () => (s = Math.imul(s ^ s >>> 14, 1540483477) + 0x9e3779b9 | 0, (s >>> 0) / 4294967296))(Date.now() | 0);
   F = []; O = [];
   for (let x = 90; x < LEN * .95 && F.length < NF - 8;) { const p = x / LEN; if (inBarrel(p)) { for (let i = 0; i < 6 && F.length < NF; i++) F.push({ x: x + i * 7, k: .42 + .1 * Math.sin(i * .8) }); x += 75; continue; } const up = R() < .5, n = 6; for (let i = 0; i < n; i++) F.push({ x: x + i * 4.6, k: up ? .25 + .6 * Math.sin(i / (n - 1) * Math.PI) : .8 - .55 * Math.sin(i / (n - 1) * Math.PI) }); x += 62 + R() * 26; }
@@ -66,6 +65,8 @@ function bot() { // 標題畫面和測試用的自動駕駛
 /* ---------- 計分與字 ---------- */
 let popT = 0; const pop = (t, s, big) => { const e = $('#pop'); e.firstChild.textContent = t; e.lastChild.textContent = s || ''; e.className = 'show' + (big ? ' big' : ''); popT = big ? 1.9 : 1.3; void e.offsetWidth; e.classList.add('in'); };
 function trick(name, pts, big) { r.chain = Math.min(9, r.chain + 1); r.chainT = 5; r.tricks++; const seen = (r.names ||= []).filter(n => n === name).length; r.names.push(name); if (r.names.length > 4) r.names.shift(); pts /= 1 + seen * .7; /* 同一招一直用，分數會變少 */ const g = Math.round(pts * (1 + (r.chain - 1) * .25) / 10) * 10; r.score += g; if (mode === 'play') { pop(name, `+${g}${seen > 1 ? '　換一招分數更高' : r.chain > 1 ? `　連續 ${r.chain} 招` : ''}`, big); au.sfx.trick(); } }
+const seaPop = []; let seaT = 0; // 遇見海洋生物：每種第一次跳名字，之後只加分
+function meet(name) { if (mode !== 'play') return; const first = !r.met.has(name); r.met.add(name); r.score += first ? 200 : 40; if (first) { seaPop.push(name); au.sfx.trick(); } else au.sfx.coin(2); }
 let hintT = 0; const hint = (t, s = 4) => { const e = $('#hint'); e.textContent = t; e.classList.toggle('on', !!t); hintT = s; };
 function wipe(why) { if (r.wipe > 0 || r.safe > 0) return; (r.log ||= []).push(why + '@' + Math.round(r.x)); r.wipe = 1.9; r.air = null; r.chain = 0; r.falls++; if (r.tubeT > .6) r.tubeSum += r.tubeT; r.tubeT = 0; shake = .8; if (mode === 'play') { au.sfx.wipe(); pop(why, '爬起來再衝', true); $('#dunk').classList.add('on'); } const p = rider.g.position; for (let i = 0; i < 90; i++) world.spray(p.x + (Math.random() - .5) * 2, p.y + Math.random(), p.z + (Math.random() - .5) * 2, r.v * .6 + (Math.random() - .5) * 7, 2 + Math.random() * 6, (Math.random() - .3) * 6, .5 + Math.random() * 1.6, .7 + Math.random(), .7); }
 
@@ -117,7 +118,7 @@ function things(dt) {
   const q = new T.Quaternion(), e = new T.Euler(), one = V(1, 1, 1), z0 = V(0, 0, 0), m = new T.Matrix4(), rp = rider.g.position;
   F.forEach((f, i) => { let sc = one; if (f.got || f.x < r.x - 12 || f.x > r.x + 190) sc = z0; else { const qt = qTop(f.x); point(f.x, qt * f.k, A0); frame(f.x, qt * f.k); A0.addScaledVector(N1, .75); A0.y += .08 * Math.sin(wave.t * 3 + i); if (mode === 'play' && r.wipe <= 0 && A0.distanceToSquared(A1.copy(rp).addScaledVector(upV, .6)) < 2.1) { f.got = 1; r.coins++; r.cn = r.ct > 0 ? r.cn + 1 : 0; r.ct = 1.2; r.score += 30; au.sfx.coin(r.cn); for (let k = 0; k < 6; k++) world.spray(A0.x, A0.y, A0.z, r.v + (Math.random() - .5) * 5, Math.random() * 4, (Math.random() - .5) * 5, .22, .5, .9); } } m.compose(A0, q.setFromEuler(e.set(0, wave.t * 2 + i, 0)), sc); floats.setMatrixAt(i, m); }); floats.count = F.length; floats.instanceMatrix.needsUpdate = true; r.ct = Math.max(0, (r.ct || 0) - dt);
   O.forEach((o, i) => { let sc = one; if (o.x < r.x - 14 || o.x > r.x + 260 || mode === 'title') sc = z0; else { const qt = qTop(o.x); point(o.x, qt * o.k, A0); if (mode === 'play' && r.wipe <= 0 && Math.abs(o.x - r.x) < 1 && Math.hypot(A0.y - pos.y, A0.z - pos.z) < 1.05) wipe('撞到浮標了'); } m.compose(A0, q.setFromEuler(e.set(.12 * Math.sin(wave.t * 1.7 + i), 0, .14 * Math.sin(wave.t * 1.3 + i))), sc); buoys.setMatrixAt(i, m); }); buoys.count = O.length; buoys.instanceMatrix.needsUpdate = true;
-  dol.forEach((d, i) => { const c = 9.5, t = (wave.t + i * .55) % c, u = t / 1.7; if (u > 1) { d.visible = false; d.ok = 0; return; } if (!d.ok) { d.ok = 1; d.x0 = r.x + 24 + i * 3.2; d.z0 = 15 + i * 2.6; } d.visible = true; d.position.set(d.x0 + u * 19, -1.3 + 13 * u * (1 - u), d.z0); d.rotation.set(0, 0, Math.atan2(13 * (1 - 2 * u), 19)); if ((u < .08 || u > .9) && Math.random() < .6) for (let k = 0; k < 3; k++) world.spray(d.position.x, .2, d.z0, 5 + Math.random() * 4, 2 + Math.random() * 3, (Math.random() - .5) * 3, .5, .6, .7); });
+  life.update(dt, r, cam.aspect < 1, mode === 'title', meet);
 }
 /* ---------- 每一格 ---------- */
 function track(dt) {
@@ -162,6 +163,7 @@ function sim(dt, snap) {
 }
 function hud(dt) {
   if (popT > 0 && (popT -= dt) <= 0) $('#pop').className = ''; if (hintT > 0 && (hintT -= dt) <= 0) hint('');
+  if (seaT > 0) { if ((seaT -= dt) <= 0) $('#meet').className = ''; } else if (seaPop.length) { $('#meet').textContent = `遇見${seaPop.shift()} +200`; $('#meet').className = 'on'; seaT = 1.7; }
   if (mode !== 'play') return; $('#score').textContent = Math.floor(r.score).toLocaleString('en-US'); $('#chain').textContent = r.chain > 1 ? `×${(1 + (r.chain - 1) * .25).toFixed(2).replace(/0$/, '')}` : ''; $('#me').style.left = pr01() * 100 + '%'; $('#tube').textContent = r.tubeT > .4 ? `管內 ${r.tubeT.toFixed(1)} 秒${r.I?.crouch ? '　蹲低，分數 ×1.6' : ''}` : '';
   if (hintQ && hintQ.length && r.run > hintQ[0][0]) { const [, t, s] = hintQ.shift(); if (hintT <= 0) hint(t, s); }
   if (body.on) { const s = $('#cam p'), z = body.zone; s.textContent = !body.seen ? (body.crouch ? '蹲低中' : '看不到你') : !body.ready ? '站直別動…' : body.stall ? '舉手：收速' : body.crouch ? '蹲低中' : z || (Math.abs(body.steer) < .1 ? '站直' : body.steer > 0 ? '往右：下浪' : '往左：上浪'); s.dataset.k = !body.seen && !body.crouch ? 'bad' : body.crouch ? 'low' : z ? 'warn' : ''; }
@@ -182,7 +184,7 @@ function finish() {
   if (s > best) { best = s; try { localStorage.setItem('langren-best', s); } catch { } }
   const R = [[70000, '浪裡來去的浪人', '老闆娘說今天這餐她請'], [42000, '外澳老手', '招牌蛋餅配大冰奶'], [22000, '浪頭上的人', '鐵板麵加蛋'], [9000, '衝浪學徒', '火腿吐司，不要美乃滋'], [0, '喝了不少海水', '先來一杯溫豆漿']].find(x => s >= x[0]);
   $('#rank').textContent = R[1]; $('#food').textContent = R[2]; $('#total').textContent = s.toLocaleString('en-US'); $('#rec').textContent = s > old ? (old ? `新紀錄，比上次多 ${(s - old).toLocaleString('en-US')} 分` : '第一筆紀錄') : `最高分 ${best.toLocaleString('en-US')}`;
-  const rows = [['管浪', `${r.tubeSum.toFixed(1)} 秒`], ['最久騰空', `${r.airBest.toFixed(1)} 秒`], ['最大轉體', `${r.spinBest} 度`], ['招式', `${r.tricks} 招`], ['浮球', `${r.coins} 顆`], ['落水', `${r.falls} 次`]]; $('#stats').replaceChildren(...rows.map(([a, b]) => { const d = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; d.append(x, y); return d; }));
+  const rows = [['管浪', `${r.tubeSum.toFixed(1)} 秒`], ['最久騰空', `${r.airBest.toFixed(1)} 秒`], ['最大轉體', `${r.spinBest} 度`], ['招式', `${r.tricks} 招`], ['浮球', `${r.coins} 顆`], ['落水', `${r.falls} 次`]]; $('#met').textContent = r.met.size ? `這趟遇見：${[...r.met].join('、')}` : ''; $('#stats').replaceChildren(...rows.map(([a, b]) => { const d = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; d.append(x, y); return d; }));
 }
 function endBody() { stopBody(); setup = null; $('#cam').hidden = true; $('#lost').className = ''; }
 /* 用身體玩：先確認站位，再試三個動作 */
@@ -218,5 +220,5 @@ function loop(now) {
   if (raw < .2) { if (raw > .024) slowN++; else okN++; if (slowN + okN > 90) { if (slowN > 45 && pr > .7) { pr = Math.max(.7, pr * .82); size(); } slowN = okN = 0; } } // 跑不動就降解析度
   if (mode !== 'pause') { let d = waitBody(dt) ? 0 : dt; while (d > 1e-4) { const s = Math.min(d, 1 / 50); sim(s); d -= s; } hud(dt); if (setup) stepSetup(dt); } fresh();
 }
-if (test) window.G = { sim, hud, fresh, stepSetup, waitBody, get setup() { return setup; }, play, finish, home, get r() { return r; }, wave, cam, get mode() { return mode; }, pos }; else requestAnimationFrame(loop);
+if (test) window.G = { life, ren, sim, hud, fresh, stepSetup, waitBody, get setup() { return setup; }, play, finish, home, get r() { return r; }, wave, cam, get mode() { return mode; }, pos }; else requestAnimationFrame(loop);
 fresh(); $('#load').remove(); document.body.classList.add('ready');
